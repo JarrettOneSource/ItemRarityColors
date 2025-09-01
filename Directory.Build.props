@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <!-- Optional: set this to your game folder to enable post-build copy -->
+    <!-- Example (Windows):  <ML_GAME_DIR>C:\Games\YourUnityGame</ML_GAME_DIR> -->
+    <ML_GAME_DIR></ML_GAME_DIR>
+    <!-- Point this to the game's Managed folder to enable strongly-typed references -->
+    <!-- Example: C:\\Program Files (x86)\\Steam\\steamapps\\common\\Ancient Dungeon VR\\Ancient_Dungeon_Data\\Managed -->
+    <GAME_MANAGED></GAME_MANAGED>
+  </PropertyGroup>
+</Project>

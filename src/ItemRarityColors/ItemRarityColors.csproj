@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>ItemRarityColors</AssemblyName>
+    <OutputType>Library</OutputType>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ItemRarityColors</RootNamespace>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compile against the latest Harmony; do not include it at runtime (MelonLoader ships Harmony). -->
+    <PackageReference Include="Lib.Harmony" Version="2.4.1">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+      <IncludeAssets>compile</IncludeAssets>
+    </PackageReference>
+
+    <!-- Compile against MelonLoader API via NuGet; runtime comes from the game's MelonLoader. -->
+    <PackageReference Include="LavaGang.MelonLoader" Version="0.7.1">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+      <IncludeAssets>compile</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>..\..\..\..\..\..\SteamLibrary\steamapps\common\Ancient Dungeon VR\Ancient_Dungeon_Data\Managed\Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="Assembly-CSharp-firstpass">
+      <HintPath>..\..\..\..\..\..\SteamLibrary\steamapps\common\Ancient Dungeon VR\Ancient_Dungeon_Data\Managed\Assembly-CSharp-firstpass.dll</HintPath>
+    </Reference>
+    <Reference Include="Fusion.Runtime">
+      <HintPath>..\..\..\..\..\..\SteamLibrary\steamapps\common\Ancient Dungeon VR\Ancient_Dungeon_Data\Managed\Fusion.Runtime.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>..\..\..\..\..\..\SteamLibrary\steamapps\common\Ancient Dungeon VR\Ancient_Dungeon_Data\Managed\UnityEngine.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>..\..\..\..\..\..\SteamLibrary\steamapps\common\Ancient Dungeon VR\Ancient_Dungeon_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Optional: copy built DLL into your game's Mods folder if ML_GAME_DIR is set -->
+  <Target Name="CopyToMods" AfterTargets="Build" Condition="'$(ML_GAME_DIR)' != ''">
+    <PropertyGroup>
+      <ModsDir>$(ML_GAME_DIR)\Mods\</ModsDir>
+    </PropertyGroup>
+    <Message Importance="high" Text="Copying $(TargetPath) to $(ModsDir)" />
+    <MakeDir Directories="$(ModsDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
