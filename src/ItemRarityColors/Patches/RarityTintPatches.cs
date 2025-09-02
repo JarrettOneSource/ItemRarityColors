@@ -232,6 +232,115 @@ namespace ItemRarityColors.Patches
                     int eTris = edges.Length / 3;
                     MelonLogger.Msg($"ItemRarityColors: Mesh split done (submeshes=2, faceTris={fTris}, edgeTris={eTris}, m0={m0}, m1={m1})");
                 }
+
+                // Also add a front/back rim overlay (scaled copy of face tris in Y/Z, not X)
+                try
+                {
+                    var vertsList = new System.Collections.Generic.List<Vector3>(mesh.vertices);
+                    var normalsList = new System.Collections.Generic.List<Vector3>();
+                    mesh.GetNormals(normalsList);
+                    if (normalsList.Count != vertsList.Count)
+                    {
+                        mesh.RecalculateNormals();
+                        normalsList.Clear();
+                        mesh.GetNormals(normalsList);
+                    }
+                    var uvsList = new System.Collections.Generic.List<Vector2>();
+                    mesh.GetUVs(0, uvsList);
+                    if (uvsList.Count != vertsList.Count)
+                    {
+                        uvsList = new System.Collections.Generic.List<Vector2>(mesh.uv);
+                    }
+
+                    // Use the face triangles we just split out
+                    var faceTrisLocal = faces;
+                    if (faceTrisLocal == null || faceTrisLocal.Length == 0)
+                        return;
+
+                    // Center for scaling in Y/Z plane
+                    var bounds = mesh.bounds;
+                    float cy = bounds.center.y;
+                    float cz = bounds.center.z;
+
+                    const float scaleFactor = 1.03f; // ~3%
+                    const float pushBack = 0.0005f;  // tiny offset to avoid z-fighting
+
+                    var indexMap = new System.Collections.Generic.Dictionary<int, int>(1024);
+                    var overlayTris = new int[faceTrisLocal.Length];
+
+                    for (int i = 0; i < faceTrisLocal.Length; i++)
+                    {
+                        int srcIdx = faceTrisLocal[i];
+                        if (!indexMap.TryGetValue(srcIdx, out int dstIdx))
+                        {
+                            var v = vertsList[srcIdx];
+                            var n = (normalsList.Count > srcIdx) ? normalsList[srcIdx] : Vector3.right;
+                            var uv = (uvsList.Count > srcIdx) ? uvsList[srcIdx] : Vector2.zero;
+
+                            float dy = v.y - cy;
+                            float dz = v.z - cz;
+                            var v2 = new Vector3(
+                                v.x - n.x * pushBack,
+                                cy + dy * scaleFactor,
+                                cz + dz * scaleFactor
+                            );
+
+                            dstIdx = vertsList.Count;
+                            vertsList.Add(v2);
+                            normalsList.Add(n);
+                            uvsList.Add(uv);
+                            indexMap[srcIdx] = dstIdx;
+                        }
+                        overlayTris[i] = dstIdx;
+                    }
+
+                    mesh.SetVertices(vertsList);
+                    mesh.SetNormals(normalsList);
+                    mesh.SetUVs(0, uvsList);
+                    mesh.subMeshCount = 3;
+                    mesh.SetTriangles(faces, 0);
+                    mesh.SetTriangles(edges, 1);
+                    mesh.SetTriangles(overlayTris, 2);
+                    mesh.RecalculateBounds();
+
+                    // Extend materials array with the same tinted edge material
+                    var colorRim = RarityColors.GetColorForTier(tier);
+                    var matsNow = meshRenderer.materials;
+                    Material rimMat = (matsNow.Length >= 2) ? new Material(matsNow[1]) : new Material(faceMat);
+                    rimMat.color = colorRim;
+                    TrySetColor(rimMat, "_BaseColor", colorRim);
+                    TrySetColor(rimMat, "_Color", colorRim);
+                    TrySetColor(rimMat, "_Tint", colorRim);
+                    if (rimMat.HasProperty("_EmissionColor"))
+                    {
+                        var emission = new Color(colorRim.r * 0.5f, colorRim.g * 0.5f, colorRim.b * 0.5f, colorRim.a);
+                        rimMat.EnableKeyword("_EMISSION");
+                        rimMat.SetColor("_EmissionColor", emission);
+                    }
+
+                    if (matsNow.Length < 3)
+                    {
+                        var newMats = new Material[3];
+                        newMats[0] = matsNow.Length > 0 ? matsNow[0] : faceMat;
+                        newMats[1] = matsNow.Length > 1 ? matsNow[1] : new Material(faceMat) { color = colorRim };
+                        newMats[2] = rimMat;
+                        meshRenderer.materials = newMats;
+                    }
+                    else
+                    {
+                        matsNow[2] = rimMat;
+                        meshRenderer.materials = matsNow;
+                    }
+
+                    if (Preferences.EnableDebugLogs?.Value == true)
+                    {
+                        MelonLogger.Msg($"ItemRarityColors: Added Y/Z rim overlay (overlayTris={overlayTris.Length/3}).");
+                    }
+                }
+                catch (Exception ovlEx)
+                {
+                    MelonLogger.Warning($"ItemRarityColors: Failed adding rim overlay: {ovlEx.Message}");
+                }
             }
             catch (Exception e)
             {
